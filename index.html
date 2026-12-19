@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Farbfieber</title>
+<meta name="claude:search" content="Farbfieber ist ein Ablegespiel für das Handy, bei dem man gegen ein bis drei Computer-Gegner spielt. Man legt Karten passend zu Farbe oder Zahl ab, nutzt Aussetzen, Richtungswechsel, +2 und Farbwahl-Karten und versucht, als Erster alle Karten loszuwerden. Bunte Karten in Koralle, Senf, Türkis und Violett auf einem dunklen Spieltisch. Ein Kartenspiel im Stil klassischer Ablegespiele wie Mau-Mau oder Crazy Eights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--r:#ff6b57;--y:#f2b632;--t:#17b3a3;--v:#8b5cf6;--w:#241a38;--cur:#fff;--panel:#2a1a48}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 48%,#3d2470 0,#1c1134 58%,#110a20 100%) fixed #1c1134;color:#f7f1ff;font:16px/1.4 'Fredoka',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#app{height:100dvh;max-width:760px;margin:auto;display:grid;grid-template-rows:auto auto 1fr auto auto;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:10px;padding:8px 4px 4px}
+h1{font-size:26px;margin:0;line-height:1;font-weight:700}
+h1 span:nth-child(4n+1){color:var(--r)}h1 span:nth-child(4n+2){color:var(--y)}h1 span:nth-child(4n+3){color:var(--t)}h1 span:nth-child(4n){color:#b18cff}
+#score{flex:1;display:flex;gap:4px 10px;flex-wrap:wrap;font-size:13px;justify-content:flex-end;opacity:.9}
+#score b{font-weight:700}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;background:#ffffff1f;font-weight:600;font-size:16px}
+.btn.pri{background:var(--y);color:#241a38}
+.btn[disabled]{opacity:.35;cursor:default}
+#menuBtn{min-width:44px;padding:0 14px}
+
+#opps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:6px 2px}
+.opp{position:relative;border-radius:16px;padding:8px 6px 6px;text-align:center;background:#ffffff0d;transition:background .2s,box-shadow .2s}
+.opp.act{background:#ffffff1f;box-shadow:0 0 0 2px var(--y)}
+.opp .nm{font-weight:600;font-size:15px}
+.opp .ct{font-size:13px;opacity:.75}
+.fan{display:flex;justify-content:center;height:42px;align-items:flex-end}
+.fan .card{--cw:26px;border-width:2px;box-shadow:0 2px 4px #0006}
+.fan .card+.card{margin-left:-17px}
+
+#table{position:relative;display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center;gap:10px 12px;padding:6px}
+#table .big{--cw:clamp(86px,26vw,132px)}
+.pile{position:relative;border-radius:14%/10%}
+#drawPile .card{box-shadow:3px 3px 0 #ffffff30,6px 6px 0 #ffffff18,0 8px 20px #0008}
+#drawPile.nudge .card{animation:nudge 1s infinite}
+.pile .lbl{position:absolute;left:0;right:0;bottom:-24px;text-align:center;font-size:13px;opacity:.75;white-space:nowrap}
+.disc{position:relative;width:var(--cw);aspect-ratio:2/3}
+.disc .card{position:absolute;inset:0;width:auto}
+.glow{position:absolute;inset:-14px;border-radius:26px;background:var(--cur);opacity:.45;filter:blur(20px);transition:background .3s}
+#info{grid-column:1/-1;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.pill{font-size:13px;padding:4px 12px;border-radius:999px;background:#ffffff14;display:flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--cur);display:inline-block;border:2px solid #fff}
+#msg{grid-column:1/-1;text-align:center;min-height:2.8em;margin:0;font-size:16px;max-width:30em}
+
+#bar{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding:4px 0}
+#turn{font-size:14px;opacity:.85;flex-basis:100%;text-align:center}
+
+#hand{display:flex;overflow-x:auto;overflow-y:hidden;padding:24px 10px 14px;--cw:clamp(64px,19vw,96px);scrollbar-width:none}
+#hand::-webkit-scrollbar{display:none}
+#hand .card{margin-left:var(--ml,6px)}
+#hand .card:first-child{margin-left:auto}
+#hand .card:last-child{margin-right:auto}
+#hand .card.can{transform:translateY(-16px);box-shadow:0 0 0 3px #fff,0 10px 18px #000a}
+#hand .card.no{filter:brightness(.62) saturate(.7)}
+#hand .card.pop{animation:pop .35s ease-out}
+
+/* Karten */
+.card{--c:var(--w);position:relative;width:var(--cw,72px);aspect-ratio:2/3;border-radius:14%/10%;border:3px solid #fff;background:repeating-linear-gradient(135deg,#ffffff1c 0 5px,transparent 5px 13px),var(--c);box-shadow:0 4px 10px #0007;container-type:inline-size;display:grid;place-items:center;flex:none;color:#fff;transition:transform .18s,filter .18s,box-shadow .18s;overflow:hidden}
+.f-r{--c:var(--r)}.f-y{--c:var(--y)}.f-t{--c:var(--t)}.f-v{--c:var(--v)}
+.f-w{--c:#241a38;background:repeating-linear-gradient(135deg,#ffffff10 0 5px,transparent 5px 13px),var(--c)}
+.dia{width:64%;aspect-ratio:1;border-radius:24%;background:#ffffff38;transform:rotate(45deg);display:grid;place-items:center}
+.dia>*{transform:rotate(-45deg);grid-area:1/1}
+.cg{font-weight:700;font-size:46cqw;line-height:1;text-shadow:2px 3px 0 #0005}
+.cg.u{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}
+.cg.pl{font-size:36cqw}
+.ic{width:44cqw;height:44cqw;filter:drop-shadow(2px 3px 0 #0005)}
+.cn{position:absolute;font-weight:700;font-size:19cqw;line-height:1;display:flex}
+.cn .ic{width:19cqw;height:19cqw;filter:none}
+.tl{top:6%;left:9%}.br{bottom:6%;right:9%;transform:rotate(180deg)}
+.wheel{width:50cqw;aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--r) 0 25%,var(--y) 0 50%,var(--t) 0 75%,var(--v) 0);border:2px solid #fff;box-shadow:2px 3px 0 #0005}
+.cn .wheel{width:16cqw;border-width:1px;box-shadow:none}
+.wheel+.cg{font-size:30cqw}
+.back{background:radial-gradient(#ffffff1c 1.5px,transparent 2px) 0 0/9px 9px,#2c1c4c}
+.back .dia{background:#00000038;border:2px solid #ffffff60;width:58%}
+.back .wheel{width:34cqw}
+
+/* Animationen */
+.in-me{animation:inme .35s ease-out}
+.in-op{animation:inop .35s ease-out}
+@keyframes inme{from{transform:translate(-20px,140px) rotate(-25deg) scale(1.15);opacity:0}}
+@keyframes inop{from{transform:translateY(-150px) rotate(20deg);opacity:0}}
+@keyframes pop{from{transform:translateY(50px);opacity:0}}
+@keyframes wob{to{transform:scale(1.07)}}
+@keyframes nudge{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Overlays */
+.ov{position:fixed;inset:0;background:#0a0614d0;display:grid;place-items:center;padding:20px;z-index:10;overflow:auto}
+.ov[hidden]{display:none}
+.panel{background:var(--panel);border-radius:24px;padding:22px;width:min(420px,100%);box-shadow:0 20px 60px #000a;display:grid;gap:14px}
+.panel h2{margin:0;font-size:28px;line-height:1.1}
+.panel p{margin:0}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg .btn{flex:1}
+.seg .btn[aria-pressed=true]{background:#fff;color:#241a38}
+.lab{font-size:14px;opacity:.8;margin-bottom:-6px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cols button{min-height:84px;border-radius:18px;font-weight:700;font-size:18px;color:#fff;border:3px solid #fff;text-shadow:1px 2px 0 #0005}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row .btn{flex:1}
+.tbl{display:grid;gap:6px}
+.tbl div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bar{height:8px;border-radius:4px;background:var(--y);margin-top:3px}
+details{font-size:15px;opacity:.9}
+summary{cursor:pointer;min-height:32px;font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 aria-label="Farbfieber"><span>F</span><span>a</span><span>r</span><span>b</span><span>f</span><span>i</span><span>e</span><span>b</span><span>e</span><span>r</span></h1>
+    <div id="score"></div>
+    <button class="btn" id="menuBtn" data-a="menu" aria-label="Menü">☰</button>
+  </header>
+  <section id="opps" aria-label="Gegner"></section>
+  <section id="table">
+    <div class="pile">
+      <button id="drawPile" data-a="draw" aria-label="Karte ziehen"></button>
+      <span class="lbl" id="drawLbl"></span>
+    </div>
+    <div class="pile big">
+      <div class="disc" id="disc"></div>
+      <span class="lbl" id="discLbl"></span>
+    </div>
+    <div id="info"></div>
+    <p id="msg" aria-live="polite">Lade …</p>
+  </section>
+  <section id="bar">
+    <button class="btn pri" id="passBtn" data-a="pass" hidden>Behalten &amp; passen</button>
+    <div id="turn"></div>
+  </section>
+  <section id="hand" aria-label="Deine Karten"></section>
+</div>
+
+<div class="ov" id="colorOv" hidden>
+  <div class="panel">
+    <h2>Welche Farbe?</h2>
+    <div class="cols">
+      <button data-a="color" data-v="r" style="background:var(--r)">Koralle</button>
+      <button data-a="color" data-v="y" style="background:var(--y)">Senf</button>
+      <button data-a="color" data-v="t" style="background:var(--t)">Türkis</button>
+      <button data-a="color" data-v="v" style="background:var(--v)">Violett</button>
+    </div>
+    <button class="btn" data-a="cancel">Abbrechen</button>
+  </div>
+</div>
+
+<div class="ov" id="overOv" hidden>
+  <div class="panel" id="overPanel"></div>
+</div>
+
+<div class="ov" id="menuOv" hidden>
+  <div class="panel">
+    <h2>Farbfieber</h2>
+    <p>Leg alle Karten ab, bevor es die Computer-Gegner tun. Wer zuerst 500 Punkte hat, gewinnt das Spiel.</p>
+    <div class="lab">Gegner (gilt ab neuem Spiel)</div>
+    <div class="seg" id="segOpp">
+      <button class="btn" data-a="opp" data-v="1">1</button>
+      <button class="btn" data-a="opp" data-v="2">2</button>
+      <button class="btn" data-a="opp" data-v="3">3</button>
+    </div>
+    <div class="lab">Schwierigkeit</div>
+    <div class="seg" id="segDiff">
+      <button class="btn" data-a="diff" data-v="easy">Leicht</button>
+      <button class="btn" data-a="diff" data-v="smart">Schlau</button>
+    </div>
+    <div class="lab">Ton</div>
+    <div class="seg" id="segSound">
+      <button class="btn" data-a="sound" data-v="1">An</button>
+      <button class="btn" data-a="sound" data-v="0">Aus</button>
+    </div>
+    <details>
+      <summary>Regeln</summary>
+      <ul>
+        <li>Leg eine Karte, die in Farbe oder Zahl/Symbol passt. Farbwahl-Karten passen immer.</li>
+        <li>Kannst oder willst du nicht legen, tipp auf den Stapel und zieh eine Karte. Passt sie, darfst du sie sofort legen.</li>
+        <li>Aussetzen: der Nächste ist übersprungen. Richtungswechsel: die Reihenfolge dreht sich. +2 / +4: der Nächste zieht und setzt aus.</li>
+        <li>Wer zuerst keine Karten mehr hat, bekommt die Punkte aller übrigen Karten: Zahlen nach Wert, Aktionen 20, Farbwahl 50.</li>
+      </ul>
+    </details>
+    <div class="row">
+      <button class="btn" data-a="close" id="contBtn">Weiterspielen</button>
+      <button class="btn pri" data-a="new">Neues Spiel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const COL = {r:'Koralle', y:'Senf', t:'Türkis', v:'Violett'}, CK = ['r','y','t','v'];
+const NAMES = ['Luna','Bruno','Kiki'], GOAL = 500, KEY = 'farbfieber.v1';
+const hot = window.claude?.hot;
+let S = null, settings = {opp:2, diff:'smart', sound:true};
+let timer = 0, seenTop = -1, seenHand = new Set(), menuOpen = false, ac = null;
+const speed = () => window.__ffSpeed || 1;
+
+const SKIP = '<svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="none" stroke="#fff" stroke-width="5"/><path d="M11 29 29 11" stroke="#fff" stroke-width="5"/></svg>';
+const REV = '<svg class="ic" viewBox="0 0 40 40"><path d="M8 14h21M23 8l6 6-6 6M32 26H11M17 20l-6 6 6 6" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function deck(){
+  const d=[];let id=0;
+  for(const c of CK){
+    d.push({id:id++,c,v:'0'});
+    for(let k=0;k<2;k++){
+      for(let n=1;n<=9;n++) d.push({id:id++,c,v:String(n)});
+      for(const v of ['skip','rev','d2']) d.push({id:id++,c,v});
+    }
+  }
+  for(let k=0;k<4;k++){d.push({id:id++,c:'w',v:'wild'});d.push({id:id++,c:'w',v:'w4'})}
+  return shuffle(d);
+}
+const top = () => S.discard[S.discard.length-1];
+const nxt = (i,k=1) => {const n=S.players.length;return ((i+S.dir*k)%n+n)%n};
+const isNum = c => /^\d$/.test(c.v);
+const playable = c => c.c==='w' || c.c===S.color || c.v===top().v;
+const val = c => isNum(c) ? +c.v : c.c==='w' ? 50 : 20;
+const who = i => i===0 ? 'du' : S.players[i].name;
+const say = (i,du,er) => (i===0 ? 'Du ' + du : S.players[i].name + ' ' + er);
+function cname(c){
+  const n={skip:'Aussetzen',rev:'Richtungswechsel',d2:'+2',wild:'Farbwahl',w4:'Farbwahl +4'}[c.v]||c.v;
+  return c.c==='w' ? n : COL[c.c]+' '+n;
+}
+function counts(h){const o={r:0,y:0,t:0,v:0};h.forEach(c=>{if(c.c!=='w')o[c.c]++});return o}
+function bestColor(h){const o=counts(h);return shuffle(CK.slice()).sort((a,b)=>o[b]-o[a])[0]}
+
+/* ---------- Ton ---------- */
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function sfx(t){
+  if(!settings.sound||!ac)return;
+  try{
+    const notes={play:[520],draw:[300],win:[523,659,784],bad:[220,170]}[t]||[400];
+    notes.forEach((f,k)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+k*.1;
+      o.type='triangle';o.frequency.value=f;
+      g.gain.setValueAtTime(.09,s);g.gain.exponentialRampToValueAtTime(.001,s+.2);
+      o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.22);
+    });
+  }catch(e){}
+}
+
+/* ---------- Spiel ---------- */
+function newGame(){
+  const players=[{name:'Du',cpu:false,hand:[]}];
+  for(let k=0;k<settings.opp;k++) players.push({name:NAMES[k],cpu:true,hand:[]});
+  S={players,scores:players.map(()=>0),round:0,dir:1};
+  newRound();
+}
+function newRound(){
+  S.draw=deck();S.discard=[];
+  S.players.forEach(p=>{p.hand=S.draw.splice(-7)});
+  const k=S.draw.findIndex(isNum);
+  S.discard.push(S.draw.splice(k,1)[0]);
+  S.color=top().c;S.dir=1;S.turn=S.round%S.players.length;S.round++;
+  S.phase='play';S.drew=null;S.pend=null;S.lastBy=-1;
+  S.msg=S.turn===0?'Neue Runde – du fängst an.':'Neue Runde – '+S.players[S.turn].name+' fängt an.';
+  commit();
+}
+function drawCards(i,k){
+  const p=S.players[i],got=[];
+  for(let j=0;j<k;j++){
+    if(!S.draw.length){const t=S.discard.pop();S.draw=shuffle(S.discard);S.discard=[t]}
+    if(!S.draw.length)break;
+    const c=S.draw.pop();p.hand.push(c);got.push(c);
+  }
+  sfx('draw');
+  return got;
+}
+function play(i,id,color,drewFirst){
+  const p=S.players[i],k=p.hand.findIndex(c=>c.id===id);
+  if(k<0)return;
+  const c=p.hand.splice(k,1)[0];
+  S.discard.push(c);S.lastBy=i;S.drew=null;S.pend=null;S.phase='play';
+  S.color=c.c==='w'?color:c.c;
+  let m=(drewFirst?say(i,'ziehst und legst','zieht und legt'):say(i,'legst','legt'))+' '+cname(c);
+  if(c.c==='w') m+=(i===0?' und wählst ':' und wählt ')+COL[color];
+  sfx('play');
+  if(!p.hand.length){endRound(i,m);return}
+  const n=S.players.length,t=nxt(i);let skip=false;
+  if(c.v==='skip'){skip=true;m+=' – '+who(t)+' setzt aus'}
+  else if(c.v==='rev'){S.dir*=-1;if(n===2){skip=true;m+=' – '+who(t)+' setzt aus'}else m+=' – Richtung dreht sich'}
+  else if(c.v==='d2'||c.v==='w4'){const k2=c.v==='d2'?2:4;drawCards(t,k2);skip=true;m+=' – '+who(t)+(t===0?' ziehst ':' zieht ')+k2+' und '+(t===0?'setzt':'setzt')+' aus'}
+  S.turn=nxt(i,skip?2:1);
+  S.msg=m;
+  commit();
+}
+function endRound(w,m){
+  let pts=0;
+  S.players.forEach((p,i)=>{if(i!==w)pts+=p.hand.reduce((s,c)=>s+val(c),0)});
+  S.scores[w]+=pts;S.phase='over';S.winner=w;S.roundPts=pts;S.msg=m;
+  sfx(w===0?'win':'bad');
+  save();render();
+}
+function nextRound(){
+  if(Math.max(...S.scores)>=GOAL) newGame(); else newRound();
+}
+
+/* ---------- Computer ---------- */
+function pick(i){
+  const h=S.players[i].hand,ok=h.filter(playable);
+  if(!ok.length)return null;
+  if(settings.diff==='easy')return ok[Math.random()*ok.length|0];
+  const t=nxt(i),danger=t!==i&&S.players[t].hand.length<=2,cnt=counts(h);
+  const sc=c=>{
+    if(c.c==='w')return c.v==='w4'?(danger?80:-60):-40;
+    let s=cnt[c.c]*4+val(c)/4;
+    if(danger&&(c.v==='d2'||c.v==='skip'||(c.v==='rev'&&S.players.length===2)))s+=60;
+    return s+Math.random();
+  };
+  return ok.sort((a,b)=>sc(b)-sc(a))[0];
+}
+function cpuTurn(){
+  if(!S||S.phase!=='play')return;
+  const i=S.turn,p=S.players[i];
+  if(!p.cpu)return;
+  const c=pick(i);
+  if(c){play(i,c.id,c.c==='w'?bestColor(p.hand.filter(x=>x!==c)):null,false);return}
+  const [d]=drawCards(i,1);
+  if(d&&playable(d)&&(settings.diff==='easy'||d.c!=='w'||p.hand.length<=3)){
+    play(i,d.id,d.c==='w'?bestColor(p.hand.filter(x=>x!==d)):null,true);return;
+  }
+  S.msg=p.name+' zieht eine Karte und passt.';
+  S.turn=nxt(i);
+  commit();
+}
+function schedule(){
+  clearTimeout(timer);
+  if(!S||S.phase!=='play'||menuOpen||!S.players[S.turn].cpu)return;
+  timer=setTimeout(cpuTurn,1050/speed());
+}
+function commit(){save();render();schedule()}
+
+/* ---------- Spieler ---------- */
+function myTurn(){return S&&S.phase==='play'&&S.turn===0}
+function tapCard(id){
+  if(!myTurn())return;
+  const c=S.players[0].hand.find(x=>x.id===id);
+  if(!c||!playable(c))return;
+  if(S.drew!=null&&id!==S.drew)return;
+  if(c.c==='w'){S.phase='color';S.pend=id;render();return}
+  play(0,id,null,S.drew!=null);
+}
+function chooseColor(k){
+  if(!S||S.phase!=='color'||!COL[k])return;
+  play(0,S.pend,k,S.drew!=null);
+}
+function cancelColor(){if(S&&S.phase==='color'){S.phase='play';S.pend=null;render()}}
+function tapDraw(){
+  if(!myTurn()||S.drew!=null)return;
+  const [c]=drawCards(0,1);
+  if(c&&playable(c)){S.drew=c.id;S.msg='Du ziehst '+cname(c)+'. Leg sie gleich ab oder behalte sie.';save();render();return}
+  S.msg=c?'Du ziehst eine Karte und passt.':'Keine Karten mehr im Stapel – du passt.';
+  S.turn=nxt(0);commit();
+}
+function tapPass(){
+  if(!myTurn()||S.drew==null)return;
+  S.drew=null;S.msg='Du behältst die Karte und passt.';S.turn=nxt(0);commit();
+}
+
+/* ---------- Darstellung ---------- */
+function face(c){
+  if(isNum(c))return [`<b class="cg${c.v==='6'||c.v==='9'?' u':''}">${c.v}</b>`,c.v];
+  if(c.v==='skip')return [SKIP,SKIP];
+  if(c.v==='rev')return [REV,REV];
+  if(c.v==='d2')return ['<b class="cg pl">+2</b>','+2'];
+  if(c.v==='wild')return ['<i class="wheel"></i>','<i class="wheel"></i>'];
+  return ['<i class="wheel"></i><b class="cg pl">+4</b>','+4'];
+}
+function cardHTML(c,cls='',tag='div',extra=''){
+  const [g,s]=face(c);
+  return `<${tag} class="card f-${c.c} ${cls}" ${extra}><span class="cn tl">${s}</span><span class="dia"><span style="display:grid;place-items:center">${g}</span></span><span class="cn br">${s}</span></${tag}>`;
+}
+const backHTML=(cls='')=>`<div class="card back ${cls}"><span class="dia"><i class="wheel"></i></span></div>`;
+const colHex=k=>k==='w'?'#fff':`var(--${k})`;
+
+function render(){
+  if(!S)return;
+  const me=S.players[0],n=S.players.length;
+  $('score').innerHTML=S.players.map((p,i)=>`<span>${p.name} <b>${S.scores[i]}</b></span>`).join('');
+  $('opps').innerHTML=S.players.slice(1).map((p,k)=>{
+    const i=k+1,h=p.hand.length;
+    return `<div class="opp ${i===S.turn&&S.phase==='play'?'act':''}">
+      <div class="fan">${Array.from({length:Math.min(h,9)},()=>backHTML()).join('')}</div>
+      <div class="nm">${p.name}</div><div class="ct">${h} ${h===1?'Karte':'Karten'}</div>
+      </div>`;
+  }).join('');
+
+  document.documentElement.style.setProperty('--cur',colHex(S.color));
+  const t=top();
+  const canAny=me.hand.some(playable);
+  $('drawPile').innerHTML=backHTML('big');
+  $('drawPile').classList.toggle('nudge',myTurn()&&S.drew==null&&!canAny);
+  $('drawLbl').textContent=S.draw.length+' im Stapel';
+  const last=S.discard.slice(-3);
+  $('disc').innerHTML='<div class="glow"></div>'+last.map((c,k)=>{
+    const rot=(c.id*37%17)-8,isTop=k===last.length-1;
+    const anim=isTop&&c.id!==seenTop&&S.lastBy>=0?(S.lastBy===0?'in-me':'in-op'):'';
+    return cardHTML(c,anim,'div',`style="transform:rotate(${isTop?0:rot}deg)"`);
+  }).join('');
+  seenTop=t.id;
+  $('discLbl').textContent='Farbe: '+COL[S.color];
+  $('info').innerHTML=`<span class="pill"><span class="dot"></span>${COL[S.color]}</span><span class="pill">${S.dir===1?'↻':'↺'} Als Nächstes: ${S.phase==='play'?S.players[nxt(S.turn)].name:'–'}</span>`;
+  $('msg').textContent=S.msg||'';
+
+  $('passBtn').hidden=!(myTurn()&&S.drew!=null);
+  $('turn').textContent=S.phase==='over'?'Runde vorbei':S.turn===0?(S.drew!=null?'Leg die gezogene Karte oder behalte sie.':canAny?'Du bist dran – tipp eine helle Karte an.':'Du bist dran – nichts passt, tipp auf den Stapel.'):S.players[S.turn].name+' ist dran …';
+
+  const mine=myTurn()||S.phase==='color';
+  $('hand').innerHTML=me.hand.map(c=>{
+    const ok=mine&&playable(c)&&(S.drew==null||S.drew===c.id);
+    const cls=(mine?(ok?'can':'no'):'')+(seenHand.has(c.id)?'':' pop');
+    return cardHTML(c,cls,'button',`data-a="card" data-v="${c.id}" aria-label="${cname(c)}${ok?', spielbar':''}"`);
+  }).join('');
+  seenHand=new Set(me.hand.map(c=>c.id));
+  requestAnimationFrame(fitHand);
+
+  $('colorOv').hidden=S.phase!=='color';
+  const ov=$('overOv');ov.hidden=S.phase!=='over';
+  if(S.phase==='over'){
+    const w=S.winner,done=Math.max(...S.scores)>=GOAL,mx=Math.max(GOAL,...S.scores);
+    $('overPanel').innerHTML=`<h2>${done?(w===0?'Du gewinnst das Spiel!':S.players[w].name+' gewinnt das Spiel'):(w===0?'Runde gewonnen!':S.players[w].name+' gewinnt die Runde')}</h2>
+      <p>${w===0?'Du bekommst':S.players[w].name+' bekommt'} <b>${S.roundPts}</b> Punkte für die übrigen Karten.</p>
+      <div class="tbl">${S.players.map((p,i)=>`<div><span>${p.name}</span><b>${S.scores[i]}</b></div><div class="bar" style="width:${Math.max(2,S.scores[i]/mx*100)}%;background:${['var(--y)','var(--r)','var(--t)','#b18cff'][i]}"></div>`).join('')}</div>
+      <p style="opacity:.75;font-size:14px">Ziel: ${GOAL} Punkte</p>
+      <button class="btn pri" data-a="next">${done?'Neues Spiel':'Nächste Runde'}</button>`;
+  }
+}
+function fitHand(){
+  const h=$('hand'),n=h.children.length;
+  if(!n)return;
+  const w=h.firstElementChild.offsetWidth,W=h.clientWidth-20;
+  let step=n>1?Math.min(w+6,(W-w)/(n-1)):w;
+  step=Math.max(step,w*.4);
+  h.style.setProperty('--ml',(step-w)+'px');
+}
+
+/* ---------- Menü ---------- */
+function renderMenu(){
+  const set=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)));
+  set('segOpp',settings.opp);set('segDiff',settings.diff);set('segSound',settings.sound?1:0);
+  $('contBtn').hidden=!S||S.phase==='over';
+}
+function openMenu(){menuOpen=true;clearTimeout(timer);renderMenu();$('menuOv').hidden=false}
+function closeMenu(){menuOpen=false;$('menuOv').hidden=true;schedule()}
+
+/* ---------- Speichern ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify({S,settings}))}catch(e){}}
+hot?.snapshot(()=>({S,settings}));
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');
+  if(!b||b.disabled)return;
+  unlock();
+  const v=b.dataset.v;
+  const acts={
+    card:()=>tapCard(+v),draw:tapDraw,pass:tapPass,
+    color:()=>chooseColor(v),cancel:cancelColor,
+    menu:openMenu,close:closeMenu,new:()=>{closeMenu();newGame()},next:nextRound,
+    opp:()=>{settings.opp=+v;save();renderMenu()},
+    diff:()=>{settings.diff=v;save();renderMenu()},
+    sound:()=>{settings.sound=v==='1';save();renderMenu();sfx('play')}
+  };
+  acts[b.dataset.a]?.();
+});
+addEventListener('resize',fitHand);
+
+window.__ff={state:()=>S,tapCard,tapDraw,tapPass,chooseColor,playable:c=>playable(c)};
+
+function start(d){
+  let ls={};
+  try{ls=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+  settings={...settings,...(ls.settings||{}),...(d?.settings||{})};
+  S=d?.S||ls.S||null;
+  if(S){
+    if(S.phase==='play'||S.phase==='color'||S.phase==='over'){seenTop=top().id;seenHand=new Set(S.players[0].hand.map(c=>c.id))}
+    render();schedule();
+  }else{
+    $('msg').textContent='';
+    openMenu();
+  }
+}
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
