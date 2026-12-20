@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Farbfieber</title>
 <meta name="claude:search" content="Farbfieber ist ein Ablegespiel für das Handy, bei dem man gegen ein bis drei Computer-Gegner spielt. Man legt Karten passend zu Farbe oder Zahl ab, nutzt Aussetzen, Richtungswechsel, +2 und Farbwahl-Karten und versucht, als Erster alle Karten loszuwerden. Bunte Karten in Koralle, Senf, Türkis und Violett auf einem dunklen Spieltisch. Ein Kartenspiel im Stil klassischer Ablegespiele wie Mau-Mau oder Crazy Eights.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1c1134">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Farbfieber">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -185,6 +193,8 @@ details ul{margin:6px 0 0;padding-left:20px}
         <li>Wer zuerst keine Karten mehr hat, bekommt die Punkte aller übrigen Karten: Zahlen nach Wert, Aktionen 20, Farbwahl 50.</li>
       </ul>
     </details>
+    <button class="btn" data-a="install" id="installBtn" hidden>Als App installieren</button>
+    <p id="iosHint" hidden style="font-size:14px;opacity:.85">Als App aufs iPhone: unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
     <div class="row">
       <button class="btn" data-a="close" id="contBtn">Weiterspielen</button>
       <button class="btn pri" data-a="new">Neues Spiel</button>
@@ -447,6 +457,8 @@ function renderMenu(){
   const set=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)));
   set('segOpp',settings.opp);set('segDiff',settings.diff);set('segSound',settings.sound?1:0);
   $('contBtn').hidden=!S||S.phase==='over';
+  $('installBtn').hidden=!installPrompt;
+  $('iosHint').hidden=!(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone);
 }
 function openMenu(){menuOpen=true;clearTimeout(timer);renderMenu();$('menuOv').hidden=false}
 function closeMenu(){menuOpen=false;$('menuOv').hidden=true;schedule()}
@@ -466,11 +478,27 @@ document.addEventListener('click',e=>{
     menu:openMenu,close:closeMenu,new:()=>{closeMenu();newGame()},next:nextRound,
     opp:()=>{settings.opp=+v;save();renderMenu()},
     diff:()=>{settings.diff=v;save();renderMenu()},
-    sound:()=>{settings.sound=v==='1';save();renderMenu();sfx('play')}
+    sound:()=>{settings.sound=v==='1';save();renderMenu();sfx('play')},
+    install:async()=>{if(!installPrompt)return;installPrompt.prompt();try{await installPrompt.userChoice}catch(e){}installPrompt=null;renderMenu()}
   };
   acts[b.dataset.a]?.();
 });
 addEventListener('resize',fitHand);
+
+/* ---------- Installierbare App ---------- */
+let installPrompt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(menuOpen)renderMenu()});
+addEventListener('appinstalled',()=>{installPrompt=null;if(menuOpen)renderMenu()});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!hot){
+  const had=!!navigator.serviceWorker.controller;
+  addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+    }).catch(()=>{});
+  });
+  // Neue Version aktiv: neu laden – der Spielstand liegt im Browser und bleibt erhalten.
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){save();location.reload()}});
+}
 
 window.__ff={state:()=>S,tapCard,tapDraw,tapPass,chooseColor,playable:c=>playable(c)};
 
